@@ -11,6 +11,7 @@ model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
   name      String
+  password  String
   role      Role     @default(USER)
   createdAt DateTime @default(now())
   posts     Post[]
@@ -25,12 +26,20 @@ model Post {
   authorId  Int
   author    User     @relation(fields: [authorId], references: [id])
   tags      Tag[]
+  comments  Comment[]
 }
 
 model Tag {
   id    Int    @id @default(autoincrement())
   name  String @unique
   posts Post[]
+}
+
+model Comment {
+  id     Int    @id @default(autoincrement())
+  text   String
+  postId Int
+  post   Post   @relation(fields: [postId], references: [id])
 }
 
 enum Role {

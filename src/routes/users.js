@@ -1,17 +1,22 @@
 const { Router } = require('express')
 const router = Router()
 const userService = require('../service/users')
+const { authenticate } = require('../middleware/auth')
+const { requirePermission } = require('../middleware/rbac')
 
-router.get('/', async (req, res, next) => {
-    try {
-        const page = parseInt(req.query.page, 10) || 1
-        const limit = parseInt(req.query.limit, 10) || 10
-        const result = await userService.getUsers(page, limit)
-        res.json(result)
-    } catch (err) {
-        next(err)
-    }
-})
+router.get('/',
+    authenticate,
+    requirePermission('read:users'),
+    async (req, res, next) => {
+        try {
+            const page = parseInt(req.query.page, 10) || 1
+            const limit = parseInt(req.query.limit, 10) || 10
+            const result = await userService.getUsers(page, limit)
+            res.json(result)
+        } catch (err) {
+            next(err)
+        }
+    })
 
 router.get('/:id', async (req, res, next) => {
     try {

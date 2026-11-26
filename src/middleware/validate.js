@@ -1,12 +1,10 @@
 const Joi = require('joi');
 
-
 function validateBody() {
     const createPostSchema = Joi.object({
         title: Joi.string().required(),
-        content: Joi.string().optional(),
+        content: Joi.string().optional().allow(''),
         published: Joi.boolean().optional(),
-        authorId: Joi.number().integer().required(),
         tags: Joi.array().items(Joi.string()).optional().default([])
     })
 

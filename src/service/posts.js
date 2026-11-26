@@ -58,7 +58,7 @@ class PostService {
     }
 
     async createPost(data) {
-        const { title, content, published, authorId, tags } = data
+        const { title, content, published, authorId, tags = [] } = data
 
         const post = await prisma.post.create({
             data: {
