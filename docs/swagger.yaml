@@ -1,8 +1,8 @@
 openapi: 3.0.0
 
 servers:
-  - url: http://localhost:3000
-    description: Локальный сервер
+  - url: "https://nodeapi-production-d7a624a7.up.railway.app"
+    description: Продакшн сервер
 
 security:
   - bearerAuth: []
