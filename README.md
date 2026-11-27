@@ -1,4 +1,4 @@
-```markdown
+
 # Node.js API
 
 REST API для управления постами с ролевой моделью доступа (RBAC), JWT-аутентификацией, WebSockets (Socket.io) и интерактивной документацией Swagger
