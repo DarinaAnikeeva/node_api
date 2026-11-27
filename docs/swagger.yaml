@@ -1,0 +1,490 @@
+openapi: 3.0.0
+
+servers:
+  - url: http://localhost:3000
+    description: Локальный сервер
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+
+  responses:
+    Unauthorized:
+      description: Требуется авторизация / токен недействителен
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Недостаточно прав
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Ошибка валидации входных данных
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:        { type: integer, example: 1 }
+        email:     { type: string, format: email, example: user@example.com }
+        name:      { type: string, example: Иван }
+        role:      { type: string, enum: [USER, ADMIN], example: USER }
+        createdAt: { type: string, format: date-time }
+
+    Post:
+      type: object
+      properties:
+        id:        { type: integer, example: 1 }
+        title:     { type: string, example: Мой первый пост }
+        content:   { type: string, nullable: true, example: Текст поста }
+        published: { type: boolean, example: false }
+        createdAt: { type: string, format: date-time }
+        authorId:  { type: integer, example: 1 }
+        author:    { $ref: '#/components/schemas/User' }
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/Tag' }
+        comments:
+          type: array
+          items: { $ref: '#/components/schemas/Comment' }
+
+    Tag:
+      type: object
+      properties:
+        id:   { type: integer, example: 1 }
+        name: { type: string, example: nodejs }
+
+    Comment:
+      type: object
+      properties:
+        id:     { type: integer, example: 1 }
+        text:   { type: string, example: Отличный пост! }
+        postId: { type: integer, example: 1 }
+
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: Неверные учётные данные }
+
+    RegisterInput:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:     { type: string, example: Иван }
+        email:    { type: string, format: email, example: user@example.com }
+        password: { type: string, minLength: 8, example: password123 }
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:    { type: string, format: email, example: user@example.com }
+        password: { type: string, example: password123 }
+
+    PostInput:
+      type: object
+      required: [title]
+      properties:
+        title:     { type: string, example: Мой первый пост }
+        content:   { type: string, example: Текст поста }
+        published: { type: boolean, example: false }
+        tags:
+          type: array
+          items: { type: string }
+          example: [nodejs, express]
+
+    UserUpdateInput:
+      type: object
+      properties:
+        name:     { type: string }
+        email:    { type: string, format: email }
+        password: { type: string, minLength: 8 }
+
+    PaginatedUsers:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/User' }
+        meta:
+          type: object
+          properties:
+            total:      { type: integer }
+            page:       { type: integer }
+            limit:      { type: integer }
+            totalPages: { type: integer }
+
+    PaginatedPosts:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Post' }
+        meta:
+          type: object
+          properties:
+            total:      { type: integer }
+            page:       { type: integer }
+            limit:      { type: integer }
+            totalPages: { type: integer }
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Регистрация нового пользователя
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterInput' }
+      responses:
+        '201':
+          description: Пользователь создан. Refresh token — в httpOnly cookie.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:        { $ref: '#/components/schemas/User' }
+                  accessToken: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409':
+          description: Email уже занят
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Вход в систему
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+      responses:
+        '200':
+          description: Успех. Access token в теле, refresh — в cookie.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:        { $ref: '#/components/schemas/User' }
+                  accessToken: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Обновить access-токен по refresh-токену из cookie
+      security: []
+      responses:
+        '200':
+          description: Новый access token, refresh перезаписан в cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Выход (очистка refresh-cookie)
+      security: []
+      responses:
+        '200':
+          description: Успешный выход
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: Выход выполнен }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Профиль текущего пользователя
+      responses:
+        '200':
+          description: Данные пользователя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ═══════════════════ POSTS ═══════════════════
+  /api/posts:
+    get:
+      tags: [Posts]
+      summary: Список постов с пагинацией и фильтрами
+      security: []
+      parameters:
+        - { in: query, name: page,      schema: { type: integer, default: 1 } }
+        - { in: query, name: limit,     schema: { type: integer, default: 10 } }
+        - { in: query, name: search,    schema: { type: string } }
+        - { in: query, name: published, schema: { type: boolean } }
+        - { in: query, name: authorId,  schema: { type: integer } }
+      responses:
+        '200':
+          description: Список постов
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedPosts' }
+    post:
+      tags: [Posts]
+      summary: Создать пост
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostInput' }
+      responses:
+        '201':
+          description: Пост создан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/posts/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    get:
+      tags: [Posts]
+      summary: Получить пост по ID
+      security: []
+      responses:
+        '200':
+          description: Пост
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Posts]
+      summary: Обновить пост (автор или модератор/админ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostInput' }
+      responses:
+        '200':
+          description: Пост обновлён
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Posts]
+      summary: Удалить пост (автор или модератор/админ)
+      responses:
+        '204': { description: Пост удалён }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/posts/{id}/publish:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    patch:
+      tags: [Posts]
+      summary: Опубликовать пост (MODERATOR/ADMIN)
+      responses:
+        '200':
+          description: Пост опубликован
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ═══════════════════ USERS ═══════════════════
+  /api/users:
+    get:
+      tags: [Users]
+      summary: Список пользователей (MODERATOR/ADMIN)
+      parameters:
+        - { in: query, name: page,  schema: { type: integer, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, default: 10 } }
+      responses:
+        '200':
+          description: Список пользователей
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedUsers' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Users]
+      summary: Создать пользователя (админская ручка)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterInput' }
+      responses:
+        '201':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /api/users/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    get:
+      tags: [Users]
+      summary: Получить пользователя по ID
+      security: []
+      responses:
+        '200':
+          description: Пользователь
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Users]
+      summary: Обновить пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdateInput' }
+      responses:
+        '200':
+          description: Пользователь обновлён
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Users]
+      summary: Удалить пользователя
+      responses:
+        '200':
+          description: Пользователь удалён
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ═══════════════════ ADMIN ═══════════════════
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: Получить всех пользователей (только ADMIN)
+      responses:
+        '200':
+          description: Список пользователей
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/users/{id}/role:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    patch:
+      tags: [Admin]
+      summary: Изменить роль пользователя (только ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [USER, ADMIN] }
+      responses:
+        '200':
+          description: Роль обновлена
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400':
+          description: Недопустимая роль или попытка изменить самого себя
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/users/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    delete:
+      tags: [Admin]
+      summary: Удалить пользователя (только ADMIN)
+      responses:
+        '204': { description: Пользователь удалён }
+        '400':
+          description: Нельзя удалить собственный аккаунт
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/roles:
+    get:
+      tags: [Admin]
+      summary: Список ролей и их прав (только ADMIN)
+      responses:
+        '200':
+          description: Массив ролей с разрешениями
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    role:
+                      type: string
+                      example: USER
+                    permissions:
+                      type: array
+                      items: { type: string }
+                      example: [read:posts, create:posts, update:own:posts]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }

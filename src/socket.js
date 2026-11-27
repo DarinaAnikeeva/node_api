@@ -3,7 +3,6 @@ const { verifyAccessToken } = require('./utils/jwt')
 const onlineUsers = new Map()
 
 function initSocket(io) {
-    console.log('Socket.io инициализирован')
     io.use((socket, next) => {
         const token =
             socket.handshake.auth?.token ||
