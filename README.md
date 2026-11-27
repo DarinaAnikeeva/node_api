@@ -29,7 +29,7 @@ REST API для управления постами с ролевой модел
 
 1. Клонируйте репозиторий:
    ```bash
-   git clone <URL_репозитория>
+   git clone https://github.com/DarinaAnikeeva/node_api.git
    cd node_kt03
    ```
 
@@ -185,8 +185,6 @@ node_kt03/
 
 Приложение развёрнуто на платформе Railway:
 
-* **Публичный URL:** `https://<your-project>.up.railway.app`
-* **Swagger UI:** `https://<your-project>.up.railway.app/api/docs`
-
-> ⚠️ Замени `<your-project>` на реальный URL после деплоя.
+* **Публичный URL:** `https://nodeapi-production-d7a624a7.up.railway.app/`
+* **Swagger UI:** `https://nodeapi-production-d7a624a7.up.railway.app/api/docs`
 
